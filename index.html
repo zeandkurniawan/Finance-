@@ -64,7 +64,7 @@ h2{font-size:14px;margin:18px 0 8px;color:var(--mut);font-weight:700;letter-spac
 <div id="ov"><div id="sh"></div></div>
 <script>
 const AC=["CASH","BRI","BSI","BANK JATIM","SEABANK","BANK JAGO","DANA","SHOPEEPAY","GOPAY","E-MONEY"];
-const CO=["Makanan","Transportasi","Belanja","Tagihan","Kesehatan","Hiburan","Lainnya"],CI=["Saldo awal","Gaji","Bonus","Usaha","Lainnya"];
+const CO=["Makanan","Transportasi","Belanja","Tagihan","Kesehatan","Hiburan","Biaya bank","Lainnya"],CI=["Saldo awal","Gaji","Bonus","Usaha","Bunga","Lainnya"];
 const $=id=>document.getElementById(id);
 let S={tx:[],debts:[],items:[]},tab="home",F={tx:"out",debt:"utang",item:"aset"},payId=0,mode="";
 try{Object.assign(S,JSON.parse(localStorage.getItem("keu2")||"{}"))}catch(e){}
@@ -127,6 +127,7 @@ function openPay(id){const d=S.debts.find(x=>x.id===id);if(!d||rem(d)<=0)return;
 function openItem(i){editId=i?i.id:0;F.item=i?i.s:"aset";open("item",tg("item",[["aset","Aset lain"],["kew","Kewajiban lain"]])+`<input id="nm" type="text" placeholder="Nama (mis. Motor, Cicilan)" value="${i?esc(i.name):""}"><input id="am" class="rp" type="text" inputmode="numeric" placeholder="Nilai (Rp)" value="${i?fn(Math.round(i.v)):""}">`)}
 function saveSheet(){
   if(mode==="acc")return saveAcc();
+  if(mode==="adj")return saveAdj();
   const a=num($("am").value);if(!(a>0))return $("am").focus();
   const id=Date.now(),d=$("dt")?$("dt").value||iso(new Date()):"",w=$("w")?$("w").value:"";
   if(mode==="tx"){const k=F.tx,t={id,k,a,w,d,n:$("nt").value.trim()};
@@ -159,6 +160,7 @@ function mutasi(a){
   R.reverse();
   return `<div class="top"><button data-back="1" aria-label="Kembali">‹</button><b>${esc(a)}</b><span style="width:40px"></span></div>
 <div class="bal"><small>Saldo akun</small><h1>${rp(sal)}</h1></div>
+<button class="ab" data-adj="${esc(a)}" style="margin:0 0 12px">Sesuaikan saldo (bunga / potongan bank)</button>
 <div class="row"><div class="card"><small>Total masuk</small><div class="inc">${rp(tin)}</div></div><div class="card"><small>Total keluar</small><div class="exp">${rp(tout)}</div></div></div>
 <h2>MUTASI (TERBARU DI ATAS)</h2><div class="card"><div class="mh"><span>Keterangan</span><span>Masuk / Keluar</span><span>Saldo</span></div>${R.length?R.map(r=>`<div class="mr" data-tx="${r.t.id}"><div class="k"><div>${esc(r.ket)}</div><small>${fmt(r.t.d)}${r.sub?" · "+esc(r.sub):""}</small></div><div class="r ${r.m>0?"inc":"exp"}">${r.m>0?"+":"−"}${nf(Math.abs(r.m))}</div><div class="r"><b>${nf(r.sal)}</b></div></div>`).join(""):'<div class="empty">Belum ada transaksi di akun ini</div>'}</div><p class="mut" style="font-size:13px">Angka dalam Rupiah. Ketuk baris untuk edit atau hapus.</p>`;
 }
@@ -174,6 +176,19 @@ function doAccDel(){const a=$("ds").value,n=S.tx.filter(t=>t.w===a||t.to===a).le
   if(AC.length<=1){$("msg").textContent="Minimal harus ada 1 akun.";return}
   if(conf!==a){conf=a;$("ad").textContent="Ketuk lagi untuk menghapus";return}
   AC.splice(AC.indexOf(a),1);save();$("ov").className="";render()}
+let adjA="";
+function openAdj(a){adjA=a;const cur=bals()[a]||0;
+  open("adj",`<h3 style="margin:0 0 4px">Sesuaikan saldo ${esc(a)}</h3><small>Saldo di aplikasi: ${rp(cur)}. Isi saldo sebenarnya sesuai aplikasi bank. Selisihnya dicatat otomatis sebagai bunga (jika naik) atau potongan bank (jika turun).</small><input id="am" class="rp" type="text" inputmode="numeric" placeholder="Saldo sebenarnya di bank (Rp)"><div id="df" class="card" style="margin-bottom:10px">Selisih: -</div><small>Kategori</small><select id="ct"></select><input id="nt" type="text" placeholder="Catatan (opsional)">${dt()}`);
+  adjUpd()}
+function adjUpd(){const raw=$("am").value,d=raw?num(raw)-(bals()[adjA]||0):0;
+  $("df").innerHTML=!raw?"Selisih: -":d===0?"Tidak ada selisih.":`Selisih: <b class="${d>0?"inc":"exp"}">${d>0?"+":"\u2212"}${rp(Math.abs(d))}</b> (${d>0?"dicatat sebagai pemasukan":"dicatat sebagai pengeluaran"})`;
+  const k=d>=0?"in":"out";if($("ct").dataset.k!==k){$("ct").dataset.k=k;$("ct").innerHTML=opt(k==="in"?["Bunga","Lainnya"]:["Biaya bank","Lainnya"])}}
+function saveAdj(){const raw=$("am").value;if(!raw)return $("am").focus();
+  const d=num(raw)-(bals()[adjA]||0);
+  if(d===0){$("ov").className="";return}
+  S.tx.push({id:Date.now(),k:d>0?"in":"out",a:Math.abs(d),w:adjA,d:$("dt").value||iso(new Date()),c:$("ct").value,n:$("nt").value.trim()||"Penyesuaian saldo"});
+  save();$("ov").className="";render()}
+document.addEventListener("input",e=>{if(mode==="adj"&&e.target.id==="am")adjUpd()});
 let conf=0;
 function openBackup(){mode="bk";$("sh").innerHTML=`<h3 style="margin:0 0 6px">Backup data</h3><small>Salin teks ini lalu simpan di Catatan HP atau kirim ke diri sendiri.</small><textarea id="ta" readonly>${esc(JSON.stringify(S))}</textarea><button id="cp">Salin teks backup</button><small id="msg"></small>`;$("ov").className="on"}
 function openRestore(){mode="rs";conf=0;$("sh").innerHTML=`<h3 style="margin:0 0 6px">Upload data</h3><small>Tempel teks backup di bawah, atau pilih file backup (.txt/.json). Semua data di aplikasi akan DIGANTI.</small><textarea id="ta" placeholder="Tempel teks backup di sini"></textarea><input id="fl" type="file" accept=".txt,.json,text/plain,application/json"><button id="rs">Pulihkan data</button><small id="msg"></small>`;$("ov").className="on"}
@@ -192,6 +207,7 @@ document.addEventListener("click",e=>{
   else if(el=g("[data-tx]")){openTxAct(+el.dataset.tx)}
   else if(el=g("[data-acc]")){curAcc=el.dataset.acc;render();window.scrollTo(0,0)}
   else if(g("[data-back]")){curAcc="";render()}
+  else if(el=g("[data-adj]")){openAdj(el.dataset.adj)}
   else if(el=g("[data-ac]")){el.dataset.ac==="add"?openAcc():openAccDel()}
   else if(g("#ad")){doAccDel()}
   else if(el=g("[data-debt]")){openDebtAct(+el.dataset.debt)}
