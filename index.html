@@ -322,4 +322,22 @@ migDebts();render();
   if(p==="debt"){tab="debt";render()}
   else if(p==="out"||p==="in"||p==="tf"){openTx();var b=document.querySelector('[data-g="tx"][data-v="'+p+'"]');if(b)b.click()}
 })();
+function closeTop(){
+  if($("ov").className==="on"){$("ov").className="";return true}
+  if(curAcc||curP){curAcc="";curP="";render();return true}
+  if(tab!=="home"){tab="home";render();return true}
+  return false}
+(function(){
+  // Tombol kembali HP: tutup lembar/halaman dalam aplikasi dulu, bukan keluar dari aplikasi.
+  let armed=false,last=0;
+  const arm=()=>{if(armed)return;try{history.pushState({g:1},"");armed=true}catch(e){}};
+  document.addEventListener("pointerdown",arm,{passive:true});
+  window.addEventListener("popstate",()=>{
+    armed=false;
+    if(closeTop()){arm();return}
+    if(Date.now()-last<2000)return;
+    last=Date.now();toast("Tekan kembali sekali lagi untuk keluar");
+    setTimeout(arm,2000);
+  });
+})();
 </script></body></html>
